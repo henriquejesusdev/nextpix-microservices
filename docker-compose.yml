@@ -1,0 +1,80 @@
+name: nextpix
+
+services:
+  user-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: users_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d users_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes: [user_data:/var/lib/postgresql/data]
+
+  account-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: accounts_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d accounts_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes: [account_data:/var/lib/postgresql/data]
+
+  pix-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pix_db
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pix_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes: [pix_data:/var/lib/postgresql/data]
+
+  user-service:
+    build: ./services/user_service
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@user-db:5432/users_db
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      ACCOUNT_SERVICE_URL: http://account-service:8000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-internal-key}
+    depends_on:
+      user-db: {condition: service_healthy}
+      account-service: {condition: service_started}
+    ports: ["8001:8000"]
+
+  account-service:
+    build: ./services/account_service
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@account-db:5432/accounts_db
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-internal-key}
+    depends_on:
+      account-db: {condition: service_healthy}
+    ports: ["8002:8000"]
+
+  pix-service:
+    build: ./services/pix_service
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@pix-db:5432/pix_db
+      JWT_SECRET: ${JWT_SECRET:-dev-secret}
+      ACCOUNT_SERVICE_URL: http://account-service:8000
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-internal-key}
+    depends_on:
+      pix-db: {condition: service_healthy}
+      account-service: {condition: service_started}
+    ports: ["8003:8000"]
+
+volumes:
+  user_data:
+  account_data:
+  pix_data:
