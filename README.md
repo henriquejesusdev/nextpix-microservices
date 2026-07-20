@@ -86,6 +86,23 @@ nextpix-microservices/
 └── README.md
 ```
 
+Dentro de cada `app/`, a base principal segue este padrão:
+
+```text
+app/
+├── api/
+├── core/
+├── models/
+├── observability/
+├── repositories/
+├── schemas/
+├── services/
+├── main.py
+└── __init__.py
+```
+
+Serviços que publicam ou consomem eventos também possuem `messaging/`.
+
 ## Instalar o Poetry
 
 No Windows PowerShell:
