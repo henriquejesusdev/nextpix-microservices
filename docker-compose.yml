@@ -40,16 +40,34 @@ services:
       retries: 10
     volumes: [pix_data:/var/lib/postgresql/data]
 
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   user-service:
     build: ./services/user_service
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@user-db:5432/users_db
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
-      ACCOUNT_SERVICE_URL: http://account-service:8000
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-internal-key}
+      RABBITMQ_ENABLED: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+      MESSAGING_EXCHANGE: nextpix.events
+      USER_CREATED_QUEUE: account.user-created
+      USER_CREATED_ROUTING_KEY: user.created
     depends_on:
       user-db: {condition: service_healthy}
-      account-service: {condition: service_started}
+      rabbitmq: {condition: service_healthy}
     ports: ["8001:8000"]
 
   account-service:
@@ -58,8 +76,17 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@account-db:5432/accounts_db
       JWT_SECRET: ${JWT_SECRET:-dev-secret}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-local-internal-key}
+      RABBITMQ_ENABLED: "true"
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+      MESSAGING_EXCHANGE: nextpix.events
+      USER_CREATED_QUEUE: account.user-created
+      USER_CREATED_ROUTING_KEY: user.created
     depends_on:
       account-db: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
     ports: ["8002:8000"]
 
   pix-service:

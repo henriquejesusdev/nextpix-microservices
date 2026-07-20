@@ -19,3 +19,12 @@ def test_transfer_updates_balances():
     assert svc.get_by_user(db, "u1").balance == Decimal("64.50")
     assert svc.get_by_user(db, "u2").balance == Decimal("35.50")
     db.close()
+
+
+def test_create_from_user_event_is_idempotent():
+    db = SessionLocal()
+    svc = AccountService()
+    first = svc.create_from_user_event(db, "u1", "pix1")
+    second = svc.create_from_user_event(db, "u1", "pix1")
+    assert first.id == second.id
+    db.close()

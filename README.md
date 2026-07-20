@@ -167,6 +167,39 @@ Swagger:
 - Usuários: `http://localhost:8001/docs`
 - Contas: `http://localhost:8002/docs`
 - PIX: `http://localhost:8003/docs`
+- RabbitMQ Management: `http://localhost:15672` (`guest` / `guest`)
+
+## Mensageria, Admin e Observabilidade
+
+O cadastro de usuario agora publica um evento RabbitMQ `user.created`. O `account-service` consome esse evento e cria a conta automaticamente, sem chamada HTTP direta do `user-service`.
+
+O login usa JWT com role:
+
+- `USER`: usuario comum.
+- `ADMIN`: pode listar usuarios em `GET /users`.
+
+Para criar um admin:
+
+```bash
+curl -X POST http://localhost:8001/users/admin \
+  -H "Content-Type: application/json" \
+  -H "X-Internal-Key: nextpix-local-internal-key" \
+  -d '{"name":"Admin","email":"admin@email.com","password":"Senha@123","pix_key":"admin@email.com"}'
+```
+
+Depois faca login com o admin e liste usuarios:
+
+```bash
+curl http://localhost:8001/users \
+  -H "Authorization: Bearer TOKEN_ADMIN"
+```
+
+Cada servico expoe:
+
+- `/health`
+- `/metrics`
+
+Os logs incluem eventos de negocio e correlacao por `X-Request-Id`. Se o header nao for enviado, o servico gera um UUID e devolve o mesmo header na resposta. O `pix-service` propaga esse header na chamada interna para o `account-service`.
 
 ## Exemplo de uso
 

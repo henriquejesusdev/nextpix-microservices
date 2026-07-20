@@ -1,3 +1,4 @@
+import logging
 from decimal import Decimal
 
 from fastapi import HTTPException
@@ -5,6 +6,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.account import Account
+
+logger = logging.getLogger(__name__)
 
 
 class AccountService:
@@ -17,7 +20,20 @@ class AccountService:
         db.add(account)
         db.commit()
         db.refresh(account)
+        logger.info(
+            "account_created account_id=%s user_id=%s pix_key=%s",
+            account.id,
+            user_id,
+            pix_key,
+        )
         return account
+
+    def create_from_user_event(self, db: Session, user_id: str, pix_key: str):
+        account = db.scalar(select(Account).where(Account.user_id == user_id))
+        if account:
+            logger.info("account_creation_event_ignored user_id=%s reason=already_exists", user_id)
+            return account
+        return self.create(db, user_id, pix_key)
 
     def get_by_user(self, db: Session, user_id: str):
         account = db.scalar(select(Account).where(Account.user_id == user_id))
@@ -30,6 +46,12 @@ class AccountService:
         account.balance += amount
         db.commit()
         db.refresh(account)
+        logger.info(
+            "deposit_completed user_id=%s amount=%s balance=%s",
+            user_id,
+            amount,
+            account.balance,
+        )
         return account
 
     def transfer(self, db: Session, source_user_id: str, destination_pix_key: str, amount: Decimal):
@@ -48,4 +70,10 @@ class AccountService:
         source.balance -= amount
         target.balance += amount
         db.commit()
+        logger.info(
+            "transfer_completed source_user_id=%s destination_pix_key=%s amount=%s",
+            source_user_id,
+            destination_pix_key,
+            amount,
+        )
         return {"source_balance": str(source.balance), "destination_user_id": target.user_id}

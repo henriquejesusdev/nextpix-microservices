@@ -14,4 +14,5 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(180), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     pix_key: Mapped[str] = mapped_column(String(180), unique=True, index=True)
+    role: Mapped[str] = mapped_column(String(20), default="USER")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
